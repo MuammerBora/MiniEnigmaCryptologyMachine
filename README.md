@@ -1,46 +1,49 @@
-# MINI-ENIGMA LINK – 3 × DMC8 ile Enigma + Mini-Bombe (Deeds)
+# MINI-ENIGMA LINK – Enigma + Mini-Bombe on 3 × DMC8 (Deeds)
 
-Mikroişlemciler ve Mikrodenetleyiciler dersi final projesi. Sistem Deeds-DcS'de üç tane DMC8 mikrobilgisayarla simüle edilir. Yazılımın tamamı DMC8 Assembly'dir.
+Muammer Bora Dalçık · 23040102037 · Final report: [report/MiniEnigmaLink_Final_Report.pdf](report/MiniEnigmaLink_Final_Report.pdf)
 
-| İşlemci | Rolü | Kullandığı teknik |
+Final project for the Microprocessors and Microcontrollers course. The system is simulated in Deeds-DcS with three DMC8 microcomputers. All software is written in DMC8 Assembly.
+
+| Processor | Role | Technique |
 |---|---|---|
-| **CPU 1 – SENDER** | Harf girilir, Enigma ile şifrelenir (rotor I-II-III, yansıtıcı B, çift adım), şifreli mesaj gönderilir | **Kesme** (ENTER → Int7 → 0038h), **polling**, **çift yönlü handshake** (DAV/ACK) |
-| **CPU 2 – RECEIVER** | Çerçeveyi alır, doğrular, anahtarla çözer, LED matris ekranda harf harf gösterir. Anahtar bilinmiyorsa bilinen kelimeyi (crib) Bombe'ye gönderir | **Handshake** (alıcı tarafı), **polling**, **asenkron seri** (yazılım UART) |
-| **CPU 3 – MINI-BOMBE** | Anahtarı bilmeden bulur: önce imkansız crib konumlarını eler, sonra adayları tarar, sonucu geri gönderir | **Asenkron seri**, polling |
+| **CPU 1 – SENDER** | Letters are typed, encrypted with Enigma (rotors I-II-III, reflector B, double stepping) and the cipher text is sent | **Interrupt** (ENTER → Int7 → 0038h), **polling**, **two-way handshake** (DAV/ACK) |
+| **CPU 2 – RECEIVER** | Receives the frame, checks it, decrypts it with the key and shows the text letter by letter on an LED matrix. If the key is unknown, sends the known word (crib) to the Bombe | **Handshake** (receiver side), **polling**, **asynchronous serial** (software UART) |
+| **CPU 3 – MINI-BOMBE** | Finds the key without knowing it: first removes impossible crib positions, then tests candidate keys and sends the result back | **Asynchronous serial**, polling |
 
-## Dosyalar
+## Files
 
 ```
-MiniEnigmaLink.pbs          Deeds-DcS devresi (3 işlemci + anahtarlar + LED matris ekranlar + göstergeler)
-sender.mc8 receiver.mc8 bombe.mc8   Deeds-McE projeleri (Enhanced ayarlı başlık + kaynak) → DcS'ye yüklenen
-asm/        sender.asm  receiver.asm  bombe.asm   (aynı kaynaklar, başlıksız)
-docs/       baglanti_rehberi.md  tasarim.md
-test/       Python test düzeneği (3 CPU'yu birlikte çalıştırır)
+MiniEnigmaLink.pbs                  Deeds-DcS circuit (3 CPUs + switches + LED matrix displays + indicators)
+sender.mc8 receiver.mc8 bombe.mc8   Deeds-McE projects (Enhanced header + source), loaded into DcS
+sender.asm receiver.asm bombe.asm   the same sources without the header (also in asm/)
+docs/       connection guide, design notes, demo card (Turkish)
+report/     MiniEnigmaLink_Final_Report.pdf
+test/       Python test bench (runs the 3 CPUs together)
 ```
 
-## Çalıştırma (Deeds-DcS)
+## Running (Deeds-DcS)
 
-1. `MiniEnigmaLink.pbs` dosyasını aç. Üç işlemciye `.mc8` projeleri yüklüdür (gerekirse işlemcinin Properties → Load Project).
-2. Simülasyonu başlat (▷).
-3. Bombe kullanılacaksa **SOL ROTOR** anahtarlarını şimdi, saati açmadan ayarla.
-4. **Ctrl+K** (Enable Clock Animation) ve alttaki hız çubuğunu en sağa çek. Üç işlemcinin talimat satırı akmaya başlar.
-5. Esc'e basma: simülasyonu durdurur.
+1. Open `MiniEnigmaLink.pbs`. The `.mc8` projects are already loaded into the three CPUs (if needed: CPU Properties → Load Project).
+2. Start the simulation (▷).
+3. If the Bombe will be used, set the **LEFT ROTOR** switches now, before the clock runs.
+4. Press **Ctrl+K** (Enable Clock Animation) and move the speed slider fully right. The instruction lines of the three CPUs start to move.
+5. Esc stops the simulation.
 
-### Ekranlar
+### Displays
 
-Metinler üç **LED matris ekranda (8×64)** normal harflerle görünür; her ekranda 10 harf yer alır:
+Texts appear as normal letters on three **LED matrix displays (8×64)**, 10 letters each:
 
-| Ekran | Nerede | Ne gösterir |
+| Display | Where | Shows |
 |---|---|---|
-| **PLAIN** (beyaz) | Sender altı | Yazılan düz metnin son 9 harfi + **altı çizili** harf = şu an anahtarlarda seçili harf (ENTER'a basınca eklenecek olan) |
-| **CIPHER** (kırmızı) | PLAIN altı | Şifreli metnin son 10 harfi |
-| **TEXT** (beyaz) | Receiver altı | Çözülmüş metin, 10 harflik pencere (NEXT ile kayar). KEY/CRIB modunda girilen harfleri gösterir |
+| **PLAIN** (white) | under Sender | Last 9 typed letters + the **underlined** letter now selected on the switches (added when ENTER is pressed) |
+| **CIPHER** (red) | under PLAIN | Last 10 encrypted letters |
+| **TEXT** (white) | under Receiver | Decrypted text, 10-letter window (NEXT scrolls). Shows typed letters in KEY/CRIB mode |
 
-Rotor ve Bombe göstergeleri hex kalır: A=00 … Z=19. Dip anahtarlarda **en üstteki anahtar bit 0**'dır.
+Rotor and Bombe displays are hex: A=00 … Z=19. On the dip switches **the top switch is bit 0**.
 
-### Harf kodları (5 anahtar, üstten alta bit0…bit4)
+### Letter codes (5 switches, top to bottom = bit0…bit4)
 
-| Harf | Kod | Hex | Harf | Kod | Hex | Harf | Kod | Hex |
+| Letter | Code | Hex | Letter | Code | Hex | Letter | Code | Hex |
 |---|---|---|---|---|---|---|---|---|
 | A | 00000 | 00 | J | 01001 | 09 | S | 10010 | 12 |
 | B | 00001 | 01 | K | 01010 | 0A | T | 10011 | 13 |
@@ -50,38 +53,44 @@ Rotor ve Bombe göstergeleri hex kalır: A=00 … Z=19. Dip anahtarlarda **en ü
 | F | 00101 | 05 | O | 01110 | 0E | X | 10111 | 17 |
 | G | 00110 | 06 | P | 01111 | 0F | Y | 11000 | 18 |
 | H | 00111 | 07 | Q | 10000 | 10 | Z | 11001 | 19 |
-| I | 01000 | 08 | R | 10001 | 11 | boşluk | 11010 | 1A (→ X) |
+| I | 01000 | 08 | R | 10001 | 11 | space | 11010 | 1A (→ X) |
 
-(Tablodaki "Kod" soldan sağa bit4…bit0'dır; anahtarlarda ise bit0 en üsttedir.)
+("Code" is written bit4…bit0 from left to right; on the switches bit0 is at the top.)
 
-## Örnek senaryo (sunum akışı)
+## Demo scenario
 
-Mesaj, tarihteki gibi Almanca bir hava raporu: `WETTERHEUTEKLAR` ("Hava: bugün açık", 15 harf). Boşluk yerine bitişik yazılır. Harf harf anahtar ayarları için `docs/DEMO_KARTI.md`.
+The message is a German weather report, as in history: `WETTERHEUTEKLAR` ("weather today clear", 15 letters), written without spaces. Switch settings letter by letter: `docs/DEMO_KARTI.md`.
 
-1. **Şifreleme.** Varsayılan anahtar her iki tarafta **MBD**. Sender'da HARF anahtarlarını ayarla: PLAIN ekranında seçtiğin harf altı çizili görünür. Doğruysa ENTER'a **tek tıkla** bas. Harf PLAIN'e eklenir, şifresi CIPHER'da çıkar, ROTOR L/M/R döner. Şifreli metin: `BHPEHNDDZKYUOBF`.
-2. **Gönderme.** BUTTONS'ta SEND anahtarını aç. Receiver'da OK LED'i yanar, TEXT ekranında `WETTERHEUT` görünür; NEXT ile pencere kayar (`…EKLAR`).
-3. **Bombe (anahtar bilinmiyormuş gibi).** Receiver'da CRIB'i aç, `WETTER` harflerini LETTER-R + ENTER (aç-kapa) ile gir (TEXT ekranında görünür), CRIB'i tekrar aç-kapa ile bitir. LEFT ROTOR = M (01100) + "biliniyor" (bit5) ayarlıyken BOMBE'yi aç.
-   - POSITIONS: crib'in olabileceği konum sayısı (bu örnekte 09).
-   - CAND L/M/R akar; bulununca **0C 01 03 = MBD** görünür, anahtar Receiver'a döner ve TEXT ekranında metin çözülür (yaklaşık 1 dakika).
-4. **Yanlış durak ve DEVAM.** Kısa crib'le yanlış bir anahtar da crib'i üretebilir. Çözüm anlamsızsa BOMBE'ye tekrar bas: Bombe aramaya kaldığı yerden devam eder (gerçek Bombe'deki "stop → kontrol → devam").
+1. **Encrypt.** The default key is **MBD** on both sides. Set the LETTER switches on the Sender; the selected letter appears underlined on PLAIN. If it is right, click ENTER **once**. The letter is added to PLAIN, its cipher appears on CIPHER and ROTOR L/M/R turn. Cipher text: `BHPEHNDDZKYUOBF`.
+2. **Send.** Turn on SEND in BUTTONS. The Receiver's OK LED lights and TEXT shows `WETTERHEUT`; NEXT scrolls the window (`…EKLAR`).
+3. **Bombe (as if the key were unknown).** On the Receiver turn CRIB on and off, enter `WETTER` with LETTER-R + ENTER (on-off) (it appears on TEXT), then turn CRIB on and off again to finish. With LEFT ROTOR = M (01100) + "known" (bit5), turn BOMBE on.
+   - POSITIONS: number of places where the crib can be (9 in this example).
+   - CAND L/M/R change quickly; when found they show **0C 01 03 = MBD**, the key goes back to the Receiver and TEXT shows the decrypted message (about 1 minute).
+4. **False stop and continue.** A short crib can also fit a wrong key. If the text makes no sense, press BOMBE again: the search continues from the next key (like "stop → check → continue" on the real Bombe).
 
-Uzun örnek: `WETTERBERICHTHEUTEKLARUNDSONNIG` (31 harf) → `BHPEHNWDFVSAQUGKJVBFKGOFXEMBTJI`.
+Long example: `WETTERBERICHTHEUTEKLARUNDSONNIG` (31 letters) → `BHPEHNWDFVSAQUGKJVBFKGOFXEMBTJI`.
 
-## Test düzeneği
+## Test bench
 
-`test/` klasöründeki Python araçları Deeds'ten bağımsız bir kontrol sağlar:
+The Python tools in `test/` check the programs independently of Deeds:
 
-- `dmc8asm.py`: yalnızca DMC8'de bulunan komutları kabul eden küçük bir assembler. JR, DJNZ, IM, RETI, EXX ve blok komutlarını reddeder.
-- `sim.py`: üç işlemciyi aynı anda çalıştırır (Z80 uyumlu çekirdek, `pip install z80`). Portları DcS kablolamasıyla birebir bağlar.
-- `enigma_ref.py`: referans Enigma. AAA anahtarıyla AAAAA → BDZGO; MBD ile HAVA → PIHG.
-- `matrix_gen.py`: 5×7 harf yazı tipi ve LED matris çizim rutinleri (DRAW_CELL, DRAW_DIFF; yalnızca değişen harfi yeniden çizer).
-- `test1.py`, `test2.py`, `test3.py`, `test_mat.py`, `test_mem.py`: uçtan uca senaryolar, matris ekran içeriği, bellek/ROM koruması, Bombe, hata durumları (kopuk hat, dolu tampon, konumun hiç kalmaması).
+- `dmc8asm.py`: a small assembler that accepts only DMC8 instructions. It rejects JR, DJNZ, IM, RETI, EXX and block instructions.
+- `sim.py`: runs the three CPUs together (Z80-compatible core, `pip install z80`), with ports wired exactly as in DcS.
+- `enigma_ref.py`: reference Enigma. Key AAA: AAAAA → BDZGO; key MBD: HAVA → PIHG.
+- `matrix_gen.py`: 5×7 font and LED matrix drawing routines (DRAW_CELL, DRAW_DIFF; only changed letters are redrawn).
+- `clean.py`: removes comment decorations when building.
+- `test1.py`, `test2.py`, `test3.py`, `test_mat.py`, `test_mem.py`: end-to-end scenarios, matrix contents, memory/ROM safety, Bombe and error cases (broken link, full buffer, no valid position).
 
 ```
 cd test
 pip install z80
-python build.py      # src/ + Enigma çekirdeği -> asm/
+python build.py      # src/ + Enigma core -> asm/
 python test1.py
 python test2.py MBD WETTERBERICHTHEUTEKLARUNDSONNIG WETTER 1
 python test3.py
 ```
+
+## References
+
+- Enigma rotor wirings and notches: https://en.wikipedia.org/wiki/Enigma_rotor_details
+- Enigma simulator used to check test messages: https://mckoss.com/enigma-simulator-js/
