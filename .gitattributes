@@ -1,0 +1,2 @@
+*.asm linguist-language=Assembly
+*.mc8 linguist-language=Assembly
