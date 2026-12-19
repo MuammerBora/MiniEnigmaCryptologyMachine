@@ -1,52 +1,11 @@
-***** DeedsMcE Project File *****
-* If you read this message, you need to install the last version of Deeds! *
-FVR 3
-SYS 2
-CPU 1
-FCK 2
-ROM 4
-RAM 4
-PIA 0
-PIB 1
-PIC 2
-PID 3
-PIE 4
-PIF 5
-PIG 6
-PIH 7
-POA 0
-POB 1
-POC 2
-POD 3
-POE 4
-POF 5
-POG 6
-POH 7
-INT 007 SRC 002 PRT 000 TMD 001 TIN 019 EIN 003 
-INT 006 SRC 002 PRT 000 TMD 001 TIN 019 EIN 003 
-INT 005 SRC 002 PRT 000 TMD 001 TIN 019 EIN 003 
-INT 004 SRC 002 PRT 000 TMD 001 TIN 019 EIN 003 
-INT 003 SRC 002 PRT 000 TMD 001 TIN 019 EIN 003 
-INT 002 SRC 002 PRT 000 TMD 001 TIN 019 EIN 003 
-INT 001 SRC 002 PRT 000 TMD 001 TIN 019 EIN 003 
-INT 000 SRC 002 PRT 000 TMD 001 TIN 019 EIN 003 
-******* Project File END ********
-; MINI-ENIGMA LINK  -  CPU 3 : MINI-BOMBE (Kod kirici)
-; DMC8 / Deeds-DcS
-;
-; Gorev : Receiver'dan asenkron seri hatla sifreli metni ve bilinen
-;         kelimeyi (crib, or. HAVA) al. Anahtari bilmeden bul:
-;   1) KONUM ELEME: Enigma hicbir harfi kendisine sifrelemez. Crib'in
-;      bir harfi ayni konumdaki sifreli harfle ayniysa o konum
-;      imkansizdir. Kalan konum sayisi hex gostergede gorunur.
-;   2) ANAHTAR TARAMA: her aday baslangic anahtari icin metni coz,
-;      gecerli konumlardan birinde crib cikiyor mu bak.
-;      SW bit5=1 ise sol rotor biliniyor (SW bit0-4): 26*26 = 676 aday.
-;      SW bit5=0 ise tam tarama: 26*26*26 = 17576 aday.
-;   3) Sonucu seri hatla geri gonder: 'F' L M R konum / 'N'.
-; Teknik: ASENKRON SERI (yazilim UART), POLLING.
+; Mini Enigma Link - CPU3 MINI-BOMBE
+; Sifreli metin + crib gelir, anahtari bilmeden bulur.
+; 1) Konum eleme: Enigma harfi kendine sifrelemez, crib o konuma oturamaz.
+; 2) Tarama: her aday anahtarla coz, gecerli konumda crib cikiyor mu bak.
+;    LEFT ROTOR bit5=1 -> sol rotor belli, 676 aday. bit5=0 -> 17576 aday.
+; 3) Sonuc seri hattan geri: 'F' L M R konum, bulamazsa 'N'.
 
-;*** G/C PORTLARI ***
+; G/C portlari
 P_SRX     EQU 00h      ; IN : bit0 = seri giris (Receiver TX)
 P_SW      EQU 01h      ; IN : bit0-4 bilinen sol rotor, bit5 = sol biliniyor
 P_STX     EQU 00h      ; OUT: bit0 = seri cikis (Receiver RX)
@@ -56,7 +15,7 @@ P_SEG_R   EQU 03h      ; OUT: hex gosterge aday anahtar R
 P_CNT     EQU 04h      ; OUT: gecerli crib konumu sayisi (2 hex gosterge)
 P_LED     EQU 05h      ; OUT: durum LED'leri
 
-; LED BITLERI 
+; LED bitleri
 LED_RX    EQU 01h      ; veri aliniyor
 LED_RUN   EQU 02h      ; arama suruyor
 LED_FOUND EQU 04h      ; anahtar bulundu
@@ -64,7 +23,7 @@ LED_NF    EQU 08h      ; bulunamadi
 LED_ERR   EQU 10h      ; seri / cerceve hatasi
 LED_CLRALL EQU 1Fh     ; tum LED'ler
 
-; SABITLER 
+; Sabitler
 NOTCH_M   EQU 4
 NOTCH_R   EQU 21
 MAXLEN    EQU 32
@@ -79,7 +38,7 @@ ASCII_N   EQU 4Eh
 BITK      EQU 40       ; UART bit suresi (Receiver ile AYNI)
 HALFK     EQU 20
 
-; RAM 
+; RAM (8K, E000h-FFFFh)
 STACK_TOP EQU 0000h    ; yigin RAM'in en ustunden (FFFFh) asagi buyur
 POS_L     EQU 0E000h    ; Enigma cekirdeginin kullandigi konumlar
 POS_M     EQU 0E001h
@@ -102,10 +61,8 @@ CIPH      EQU 0E030h    ; sifreli metin (0..25), 32 bayt
 VALID     EQU 0E050h    ; konum gecerli mi (1/0), 32 bayt
 DECR      EQU 0E070h    ; aday anahtarla cozulmus metin, 32 bayt
 
-
         ORG 0000h
         JP START
-
 
         ORG 0100h
 START:  DI
@@ -118,9 +75,7 @@ START:  DI
         OUT (P_CNT),A
         CALL BLANK3
 
-
-; ANA DONGU: cerceve al -> ele -> tara -> cevap ver
-
+; Ana dongu: cerceve al, konumlari ele, tara, cevap ver
 MAIN:   CALL RX_FRAME
         JP C,MAIN               ; hatali cerceve, tekrar bekle
         CALL FILTER
@@ -151,11 +106,9 @@ FOUND:  LD A,LED_RUN
         CALL REPLY
         JP MAIN
 
-;!!!!!!!!!!!!!============================================================
 ; RX_FRAME: STX, CRIB_LEN, crib.., MSG_LEN, metin.., SL, SM, SR, CHK, ETX
 ; (SL SM SR = aramanin baslayacagi anahtar; "devam" icin kullanilir)
-; Cikis: CY=1 hata.  Harfler 0..25'e cevrilerek saklanir
-
+; Cikis: CY=1 hata.  Harfler 0..25'e cevrilerek saklanir.
 RX_FRAME: CALL URX              ; STX bekle
         JP C,RX_FRAME
         CP CH_STX
@@ -206,7 +159,6 @@ RX_FRAME: CALL URX              ; STX bekle
         CALL LED_OFF
         OR A                    ; CY=0
         RET
-
 RF_ERR: LD A,LED_RX
         CALL LED_OFF
         LD A,LED_ERR
@@ -214,9 +166,7 @@ RF_ERR: LD A,LED_RX
         SCF
         RET
 
-
 ; RX_LETTERS: B adet harf al, HL'den itibaren 0..25 olarak yaz
-
 RX_LETTERS: PUSH BC
         CALL URX_CHK
         POP BC
@@ -230,13 +180,10 @@ RX_LETTERS: PUSH BC
         JP NZ,RX_LETTERS
         OR A
         RET
-
 RL_ERR: SCF
         RET
 
-
 ; URX_CHK: URX + CHK'ye ekle
-
 URX_CHK: CALL URX
         RET C
         LD B,A
@@ -247,10 +194,8 @@ URX_CHK: CALL URX
         OR A                    ; CY=0
         RET
 
-;FILTER!!!!!!!!! =======================================================
-; FILTER: konum eleme (Enigma harfi kendine sifrelemez)yani A-->A olamaz
+; FILTER: konum eleme (Enigma harfi kendine sifrelemez)
 ; p = 0..MSG_LEN-CRIB_LEN icin: her i'de CIPH[p+i] <> CRIB[i] ise gecerli
-
 FILTER: XOR A
         LD (NVALID),A
         LD (LIMIT),A
@@ -278,7 +223,7 @@ FL_P:   LD A,(IDX)
         LD B,A
 FL_I:   LD A,(DE)
         CP (HL)
-        JP Z,FL_NEXT            ; ayni harf -> imkansiz konum, ZIPLA?
+        JP Z,FL_NEXT            ; ayni harf -> imkansiz konum
         INC HL
         INC DE
         DEC B
@@ -306,10 +251,8 @@ FL_NEXT: LD A,(LASTP)
         LD (IDX),A
         JP FL_P
 
-; SEARCH!!!!!!!!!! ==============================================
-; search: aday anahtarlari CAND_L/M/R'den baslayarak sira sira dene
+; SEARCH: aday anahtarlari CAND_L/M/R'den baslayarak sirayla dene
 ; Cikis: CY=1 bulundu (CAND_L/M/R, FOUNDPOS), CY=0 bulunamadi
-
 SEARCH: LD A,LED_RUN
         CALL LED_ON
         XOR A
@@ -331,7 +274,7 @@ SEARCH: LD A,LED_RUN
         XOR A
         LD (CAND_M),A
         LD (CAND_R),A
-SR_LOOP: LD A,(CAND_R)          ; her 26 adayda bir ekrani guncelle (26*26*26 mantigi)
+SR_LOOP: LD A,(CAND_R)          ; her 26 adayda bir ekrani guncelle
         OR A
         CALL Z,SHOW_CAND
         CALL TEST_KEY
@@ -356,10 +299,8 @@ SR_LOOP: LD A,(CAND_R)          ; her 26 adayda bir ekrani guncelle (26*26*26 ma
         JP NZ,SR_LOOP
         RET                     ; 17576 aday bitti (CY=0)
 
-;*******************************************************************
 ; TEST_KEY: CAND anahtariyla ilk LIMIT harfi coz, gecerli konumlarda
 ; crib'i ara.  Cikis: CY=1 bulundu (FOUNDPOS)
-
 TEST_KEY: LD A,(CAND_L)
         LD (POS_L),A
         LD A,(CAND_M)
@@ -416,13 +357,7 @@ TK_NEXT: LD A,(LASTP)
 TK_NO:  OR A                    ; CY=0
         RET
 
-; SEARCH ve TEST_KEY sayesinde 26*26*26= 17.576 ihtimal var. daha düzgün açýklamasý:
-; P_SW portundaki 5. bit 1 ise sol rotor sabit tutulur ve sadece orta-sað rotorlar için \(26 \times 26 = 676\) ihtimal taranýr.
-; Bit 0 ise tüm rotorlar için \(26 \times 26 \times 26 = 17.576\) ihtimal denenir.
-
-;**********************************************************************
 ; REPLY: A = 'F' ya da 'N'.  Gonderilen: STX, A, L, M, R, POZ, CHK, ETX
-
 REPLY:  LD D,A                  ; D = durum (UTX D'yi bozmaz)
         LD A,CH_STX
         CALL UTX
@@ -447,9 +382,7 @@ REPLY:  LD D,A                  ; D = durum (UTX D'yi bozmaz)
         CALL UTX
         RET
 
-;**************************************************
 ; SHOW_CAND / BLANK3: aday anahtar gostergesi
-
 SHOW_CAND: LD A,(CAND_L)
         CALL GLYPH
         OUT (P_SEG_L),A
@@ -467,9 +400,7 @@ BLANK3: LD A,BLANK
         OUT (P_SEG_R),A
         RET
 
-;********************************************
 ; LED_ON / LED_OFF: A = maske.  Degisen: A, B
-
 LED_ON: LD B,A
         LD A,(LED_STATE)
         OR B
@@ -485,9 +416,7 @@ LED_OFF: CPL
         OUT (P_LED),A
         RET
 
-;================================================================
-; YAZILIM UART (8N1, LSB once, bosta hat = 1) - Receiver ile ayni
-
+; Yazilim UART (Receiver ile ayni)
 UTX_CHK: LD B,A
         LD A,(CHK)
         ADD A,B
@@ -546,27 +475,21 @@ HD_1:   DEC A
         JP NZ,HD_1
         RET
 
-;*****************************************
-; ENIGMA CEKIRDEGI (her uc islemcide ayni)
+; Enigma cekirdegi (uc islemcide de ayni)
 ; Rotorlar soldan saga I-II-III, yansitici B, halka ayari AAA.
 ; Harfler 0..25 olarak tutulur (A=0 ... Z=25).
 
-
-;************************************************************
 ; INC26: A = (A+1) mod 26     (sadece A ve bayraklar degisir)
-
 INC26:  INC A
         CP 26
         RET C
         XOR A
         RET
 
-;****************************************************************
 ; STEP: rotorlari bir adim ilerlet (kilometre sayaci + cift adim)
 ; Orta rotor centikte (E) ise sol ve orta birlikte doner (cift adim).
 ; Sag rotor centikte (V) ise orta doner. Sag rotor her zaman doner.
 ; Sadece A ve bayraklar degisir.
-
 STEP:   LD A,(POS_M)
         CP NOTCH_M
         JP NZ,STEP_1
@@ -588,12 +511,10 @@ STEP_2: LD A,(POS_R)            ; sag rotor her basista doner
         LD (POS_R),A
         RET
 
-;**************************
 ; ROTPASS: tek rotor gecisi
 ; Giris: A = harf, B = rotor konumu, HL = tablo adresi
 ; Cikis: A = (tablo[(A+B) mod 26] - B) mod 26
 ; Degisen: A, DE, HL
-
 ROTPASS: ADD A,B                ; kontak = harf + konum
         CP 26
         JP C,RP_1
@@ -607,12 +528,10 @@ RP_1:   LD E,A
         ADD A,26                ; negatifse +26
         RET
 
-;*********************************************************
 ; ENCRYPT: tek harfi sifrele (Enigma'da sifreleme = cozme)
 ; Giris: A = harf (0..25), rotor konumlari POS_L/M/R
 ; Cikis: A = sifreli harf (0..25)
 ; Degisen: A, B, DE, HL
-
 ENCRYPT: LD D,A
         LD A,(POS_R)
         LD B,A
@@ -656,20 +575,16 @@ ENCRYPT: LD D,A
         CALL ROTPASS
         RET
 
-;**********************************************************
 ; GLYPH: gostergeye yazilacak degeri hazirla
 ; Gostergeler 2 haneli hex: harf kodu aynen gosterilir
 ; (A=00 ... Z=19, bosluk=1A). Gecersiz kod -> FF (bos).
 ; Giris/Cikis: A.  Sadece A degisir.
-
 GLYPH:  CP 27
         RET C                   ; 0..26 aynen
         LD A,BLANK              ; gecersiz -> FF
         RET
 
-;*****************************************************************
-; ROTOR TABLOLARI ; F = ileri yon, B = geri yon = ters permutasyon
-
+; Rotor tablolari (F ileri, B geri yon)
 R1F:     ; Rotor I   EKMFLGDQVZNTOWYHXUSPAIBRCJ
         DB 04,10,12,05,11,06,03,16,21,25,13,19,14
         DB 22,24,07,23,20,18,15,00,08,01,17,02,09

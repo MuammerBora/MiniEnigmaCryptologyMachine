@@ -1,0 +1,75 @@
+=== DERS: MINI-ENIGMA LINK nasil calisir? ===
+
+BUYUK RESIM - 3 islemci, 3 gorev:
+ 1) SENDER  : harfi alir, Enigma ile sifreler, mesaji gonderir.
+ 2) RECEIVER: mesaji alir, kontrol eder, anahtarla cozer.
+ 3) BOMBE   : anahtar bilinmiyorsa, bilinen bir kelimeden (WETTER)
+              anahtari BULUR ve Receiver'a geri yollar.
+
+Kim kiminle konusuyor?
+ SENDER --(4 tel veri + DAV/ACK 'el sikisma')--> RECEIVER
+ RECEIVER --(2 tel seri hat, UART)--> BOMBE ve geri
+
+Bugunku deneme: WETTERHEUTEKLAR ('hava bugun acik'), anahtar MBD.
+
+ADIM 1 - Simulasyonu baslat (DcS'te mavi oynat dugmesi).
+ Sonra Ctrl+K: saat calismaya baslar. Islemcilerin 'current
+ instruction' satiri akar = program calisiyor.
+ Rotor ekranlari 0C 01 03 = M B D (baslangic anahtari).
+
+ADIM 2 - Harf girme (SENDER). Ornek: W
+ W = 22 = ikili 10110. LETTER anahtarlarinda EN USTTEKI = bit0.
+ Ustten: bit0=0, bit1=1, bit2=1, bit3=0, bit4=1.
+ ENTER'a bas -> flip-flop -> Int7 KESME -> islemci 0038h'e atlar
+ (ISR). ISR harfi okur, sag rotoru dondurur (STEP), harfi
+ rotorlardan gecirir (ENCRYPT) ve CIPHER ekranina yazar.
+ Beklenen: W -> B (01), ROTOR R: 03 -> 04 (D -> E).
+
+SONUC: WETTERHEUTEKLAR -> BHPEHNDDZKYUOBF (15 harf, LENGTH = 0F)
+ Dikkat: hicbir harf kendisine sifrelenmedi (Enigma kurali!).
+ Her basista sag rotor 1 adim dondu: D -> S (03 -> 12).
+
+ADIM 3 - GONDER (SEND): BUTTONS'ta ustten 2. anahtar (bit1).
+ Sender mesaji cerceve yapar: STX, uzunluk, harfler, CHK, ETX.
+ Her bayt 2 parca (4 bit) gider. Her parca icin EL SIKISMA:
+  Sender: veriyi koy, DAV=1 ('veri hazir')
+  Receiver: oku, ACK=1 ('aldim')
+  Sender: DAV=0, Receiver: ACK=0 -> sonraki parca.
+ Receiver CHK'yi kontrol eder, dogruysa STATUS-R'de OK yanar,
+ anahtar MBD ile cozer ve MSG 1-4'te ilk 4 harfi gosterir.
+
+SONUC: Receiver MSG 1-4 = 16 04 13 13 = W E T T  (dogru cozuldu!)
+
+ADIM 4 - ANAHTARI BILMESEYDIK? -> BOMBE
+ Diyelim Receiver anahtari bilmiyor. Ama biliyoruz ki Alman
+ hava raporlari 'WETTER' ile baslar. Buna CRIB denir.
+ a) BUTTONS-R'de CRIB (ustten 3.) ac -> crib modu.
+ b) LETTER-R ile W,E,T,T,E,R gir; her harfte ENTER (ustten 1.)
+    anahtarini ac-kapa yap (POLLING: islemci anahtari surekli yoklar).
+ c) LEFT ROTOR = M (01100) + 'biliniyor' (bit5). Saat acilmadan once
+    ayarlanir. Boylece 26x26 = 676 aday denenir (17576 yerine).
+ d) BOMBE (ustten 4.) ac: Receiver sifreli metin + crib'i SERI hatla
+    (UART, 8N1) Bombe'ye yollar.
+
+ADIM 5 - BOMBE CALISIYOR (sag tarafta izle)
+ 1) Konum eleme: Enigma bir harfi ASLA kendisine sifrelemez.
+    WETTER'i sifreli metnin her konumuna koyar; ayni harf ust
+    uste geliyorsa o konum imkansiz. Kalanlarin sayisi: POSITIONS.
+ 2) Aday tarama: sol rotor M sabit; orta ve sag rotoru AA..ZZ
+    dener (kilometre sayaci gibi). CAND L/M/R ekranlari akar.
+    Her aday icin metni cozer, gecerli konumlarda WETTER arar.
+ 3) Bulursa 'F' + anahtar + konum seri hatla Receiver'a doner.
+    Receiver bu anahtarla metni cozer, STATUS-R'de 'Bombe buldu'.
+ Beklenen: CAND = 0C 01 03 = M B D.
+
+SONUC: POSITIONS = 09, CAND = 0C 01 03 = M B D  (BULUNDU!)
+ Receiver MSG = 16 04 13 13 = W E T T, STATUS-R'de OK + 'Bombe buldu'.
+ (Ilk denemede LEFT ROTOR yanlis = G okundu; anahtar duzeltildi,
+  Bombe'nin Reset Generator'u ile Bombe sifirlandi, Receiver'da NEXT
+  ile iptal edip BOMBE'ye tekrar basildi.)
+
+OZET - Hocaya 4 teknik:
+ KESME     : ENTER -> flip-flop -> Int7 -> 0038h (Sender)
+ POLLING   : BUTTONS / BUTTONS-R anahtarlari surekli okunur
+ HANDSHAKE : Sender <-> Receiver, DAV/ACK + zaman asimi + CHK
+ SERI      : Receiver <-> Bombe, yazilim UART 8N1
